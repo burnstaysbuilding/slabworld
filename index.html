@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Slabworld</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..110,400..900&display=swap">
+<style id="g">:root{color-scheme:light dark}body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:#2336c8;color:#fff;font:16px/1.45 Archivo,"Arial Narrow",Arial,sans-serif}form{width:min(340px,calc(100vw - 40px));display:grid;gap:12px}h1{margin:0 0 6px;font-size:48px;line-height:1;font-weight:850;font-stretch:82%}input,button{font:inherit;min-height:50px;border-radius:8px;border:0;padding:0 14px;box-sizing:border-box;width:100%}input{background:#fff;color:#10132e}button{background:#ff7a1f;color:#1d0c00;font-weight:700;cursor:pointer}button:disabled{opacity:.6}p{margin:0;min-height:1.5em}:focus-visible{outline:3px solid #fff;outline-offset:2px}</style></head><body>
+<form id="f"><h1>Slabworld</h1><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required autofocus><button>Open</button><p id="e" role="alert"></p></form>
+<script>(()=>{
+const $=i=>document.getElementById(i),hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''),un=h=>Uint8Array.from(h.match(/../g),x=>parseInt(x,16));
+const key=b=>crypto.subtle.importKey('raw',b,'AES-GCM',false,['decrypt']),dec=(k,b)=>crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12));
+const get=async p=>{const r=await fetch(p,{cache:p.startsWith('p/')?'default':'no-cache'});if(!r.ok)throw Error('net');return r.arrayBuffer()},text=b=>new TextDecoder().decode(b);
+const store={get(){try{return sessionStorage.getItem('sw')}catch{}},set(v){try{v?sessionStorage.setItem('sw',v):sessionStorage.removeItem('sw')}catch{}}};
+async function open(bits){
+  const v=JSON.parse(text(await get('vault.json'))),k=await key(bits.slice(0,32));let keys=null;
+  for(const w of v.wraps){try{keys=JSON.parse(text(await dec(k,un(w).buffer)));break}catch{}}
+  if(!keys)return false;
+  const main=await key(un(keys.k)),edit=!!keys.e;
+  const data=JSON.parse(text(await dec(main,await get('data.bin')))),app=JSON.parse(text(await dec(edit?await key(un(keys.e)):main,await get(edit?'edit.bin':'view.bin'))));
+  const token=hex(bits.slice(32)),urls={};
+  const SW=window.SW={api:data.api,snap:data.tabs,date:data.date,lock(){store.set('');location.hash='';location.reload()},
+    async post(o){const r=await fetch(data.api,{method:'POST',body:JSON.stringify({t:token,...o})}),j=await r.json();if(j.error)throw Error(j.error);return j},
+    async call(s,name,a){return{payload:await SW.post({op:name==='get_values'?'read':'write',range:a.range,values:a.values})}}};
+  const io=new IntersectionObserver(es=>es.forEach(async x=>{if(!x.isIntersecting)return;const i=x.target,c=i.dataset.c;io.unobserve(i);try{i.src=await(urls[c]??=get('p/'+data.photos[c]).then(b=>dec(main,b)).then(b=>URL.createObjectURL(new Blob([b],{type:'image/jpeg'}))))}catch{delete urls[c]}}),{rootMargin:'400px'});
+  const scan=()=>document.querySelectorAll('img[data-c]:not([data-s])').forEach(i=>{i.dataset.s=1;io.observe(i)});
+  $('g').remove();const st=document.createElement('style');st.textContent=app.css;document.head.append(st);document.body.innerHTML=app.html;
+  new MutationObserver(scan).observe(document.body,{childList:true,subtree:true});
+  const s=document.createElement('script');s.textContent=app.js;document.body.append(s);scan();return true}
+async function derive(p){const v=JSON.parse(text(await get('vault.json')));return crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:un(v.salt),iterations:v.iter},await crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveBits']),512)}
+$('f').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;$('e').textContent='Opening…';
+  try{const bits=await derive($('pw').value.trim());if(await open(bits)){store.set(hex(bits));return}$('e').textContent='That password is not right.';$('pw').select()}catch{$('e').textContent='Could not load. Check your connection and try again.'}b.disabled=false};
+const s=store.get();if(s)open(un(s).buffer).then(ok=>ok||store.set('')).catch(()=>{});
+})()</script></body></html>
